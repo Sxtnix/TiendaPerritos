@@ -1,33 +1,53 @@
 name: CI/CD Tienda Frontend
+
 on:
   push:
-    paths: ["frontend/**"]
+    paths:
+      - "frontend/**"
+  workflow_dispatch: # Permite ejecutarlo manualmente desde GitHub
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
     steps:
-      - [cite_start]uses: actions/checkout@v3 [cite: 61]
-      
-      - name: Login Docker Hub
-        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+      - name: Checkout del código
+        uses: actions/checkout@v3
 
+      # 1. Login en Docker Hub (Hito 1)
+      - name: Login to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 2. Configurar credenciales de AWS Academy (Hito 2)
       - name: Configure AWS credentials
-        [cite_start]uses: aws-actions/configure-aws-credentials@v1 [cite: 62]
+        uses: aws-actions/configure-aws-credentials@v1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: us-east-1
 
+      # 3. Login en Amazon ECR
       - name: Login to Amazon ECR
         id: login-ecr
-        [cite_start]uses: aws-actions/amazon-ecr-login@v1 [cite: 63]
+        uses: aws-actions/amazon-ecr-login@v1
 
-      - name: Build and Push
+      # 4. Construir y Subir Imágenes
+      - name: Build and Push Images
         run: |
-          # Push a Docker Hub (Hito 1)
-          docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/tienda-frontend:latest ./frontend [cite: 64]
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/tienda-frontend:latest
-          
-          # Push a AWS ECR (Hito 2)
-          docker build -t ${{ secrets.ECR_REPO_URL_FRONTEND }}:latest ./frontend
-          [cite_start]docker push ${{ secrets.ECR_REPO_URL_FRONTEND }}:latest [cite: 65]
+          # Variable para facilitar el nombre
+          DOCKERHUB_REPO=${{ secrets.DOCKERHUB_USERNAME }}/tienda-frontend
+          ECR_REPO=${{ secrets.ECR_REPO_URL_FRONTEND }}
+
+          # Build de la imagen
+          docker build -t frontend-img ./frontend
+
+          # Tag y Push a Docker Hub
+          docker tag frontend-img $DOCKERHUB_REPO:latest
+          docker push $DOCKERHUB_REPO:latest
+
+          # Tag y Push a AWS ECR
+          docker tag frontend-img $ECR_REPO:latest
+          docker push $ECR_REPO:latest
